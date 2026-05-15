@@ -5,14 +5,19 @@ import io
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, ClassVar, cast
 
 from anthropic import Anthropic, APIConnectionError, AuthenticationError
+from anthropic.types import MessageParam
 from PIL import Image
 
 from myhashtag.core.exif_reader import ExifData, ExifReader
 
 # Max image size for API (5MB with some buffer)
 MAX_IMAGE_BYTES = 4_500_000
+# JPEG quality knobs for the progressive shrinker.
+MIN_QUALITY = 60
+MIN_DIMENSION = 800
 
 
 @dataclass
@@ -47,7 +52,7 @@ class ImageAnalysisResult:
 class ImageAnalyzer:
     """Analyze images and generate all content using Claude Vision."""
 
-    SUPPORTED_FORMATS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+    SUPPORTED_FORMATS: ClassVar[set[str]] = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 
     def __init__(self, api_key: str | None = None) -> None:
         """Initialize the image analyzer.
@@ -190,10 +195,9 @@ class ImageAnalyzer:
             )
 
         # Resize image to fit within limit
-        with Image.open(path) as img:
+        with Image.open(path) as opened:
             # Convert to RGB if necessary (for PNG with alpha)
-            if img.mode in ("RGBA", "P"):
-                img = img.convert("RGB")
+            img = opened.convert("RGB") if opened.mode in ("RGBA", "P") else opened
 
             # Progressively reduce size until under limit
             quality = 85
@@ -220,12 +224,12 @@ class ImageAnalyzer:
                     )
 
                 # Reduce quality or size for next iteration
-                if quality > 60:
+                if quality > MIN_QUALITY:
                     quality -= 10
                 else:
                     max_dimension = int(max_dimension * 0.8)
 
-                if max_dimension < 800:
+                if max_dimension < MIN_DIMENSION:
                     # Give up and return what we have
                     return (
                         base64.standard_b64encode(compressed).decode("utf-8"),
@@ -234,35 +238,37 @@ class ImageAnalyzer:
 
     def _analyze_with_ai(
         self, path: Path, exif_context: str, user_context: str | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Perform AI analysis on the image."""
         image_data, media_type = self._prepare_image(path)
 
         prompt = self._build_prompt(exif_context, user_context)
 
+        messages: list[MessageParam] = [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": cast(Any, media_type),
+                            "data": image_data,
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "text": prompt,
+                    },
+                ],
+            }
+        ]
+
         try:
             response = self.client.messages.create(
                 model="claude-sonnet-4-6",
                 max_tokens=1024,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": media_type,
-                                    "data": image_data,
-                                },
-                            },
-                            {
-                                "type": "text",
-                                "text": prompt,
-                            },
-                        ],
-                    }
-                ],
+                messages=messages,
             )
         except AuthenticationError as e:
             raise RuntimeError(f"API authentication failed: {e}") from e
@@ -352,9 +358,9 @@ LOCATION_EN: City, Country
 LOCATION_DE: Stadt, Land
 """
 
-    def _parse_response(self, text: str) -> dict:
+    def _parse_response(self, text: str) -> dict[str, Any]:
         """Parse the structured AI response."""
-        result: dict = {
+        result: dict[str, Any] = {
             "title_en": None,
             "title_de": None,
             "desc_en": None,
@@ -367,8 +373,8 @@ LOCATION_DE: Stadt, Land
             "location_de": None,
         }
 
-        for line in text.strip().split("\n"):
-            line = line.strip()
+        for raw_line in text.strip().split("\n"):
+            line = raw_line.strip()
             if line.startswith("TITLE_EN:"):
                 result["title_en"] = line[9:].strip()
             elif line.startswith("TITLE_DE:"):
@@ -401,16 +407,15 @@ LOCATION_DE: Stadt, Land
         # Handle both space-separated and comma-separated
         text = text.replace(",", " ")
         tags = []
-        for word in text.split():
-            word = word.strip()
-            if word:
-                # Ensure tag starts with #
-                if not word.startswith("#"):
-                    word = f"#{word}"
-                # Clean up the tag
-                tag = word.lower().replace(" ", "")
-                if len(tag) > 1:  # Skip empty # tags
-                    tags.append(tag)
+        for raw_word in text.split():
+            word = raw_word.strip()
+            if not word:
+                continue
+            if not word.startswith("#"):
+                word = f"#{word}"
+            tag = word.lower().replace(" ", "")
+            if len(tag) > 1:  # Skip empty # tags
+                tags.append(tag)
         return tags
 
     @staticmethod

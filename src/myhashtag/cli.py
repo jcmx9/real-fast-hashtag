@@ -1,6 +1,5 @@
 """CLI interface for myhashtag."""
 
-import os
 from pathlib import Path
 from typing import Annotated
 
@@ -94,7 +93,6 @@ def print_results(result: ImageAnalysisResult) -> None:
     # All tags combined
     console.print("[bold cyan]TAGS[/bold cyan]")
     all_tags: list[str] = []
-
 
     # Add all hashtags from AI
     all_tags.extend(result.caption_en)
@@ -194,7 +192,7 @@ def main(
         result = analyzer.analyze(image, user_context=user_context)
         console.print("[green]Analysis complete.[/green]")
         console.print()
-    except Exception as e:
+    except (RuntimeError, FileNotFoundError, ValueError) as e:
         console.print(f"[red]Error:[/red] Image analysis failed: {e}")
         raise typer.Exit(1) from None
 
