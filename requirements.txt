@@ -1,0 +1,7 @@
+# myhashtag dependencies
+typer[all]>=0.9.0
+rich>=13.0.0
+anthropic>=0.18.0
+pillow>=10.0.0
+geopy>=2.4.0
+python-dotenv>=1.0.0
