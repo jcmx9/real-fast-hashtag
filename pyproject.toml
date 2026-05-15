@@ -33,6 +33,9 @@ dependencies = [
     "geopy>=2.4",
     "ddgs>=7.0",
     "python-dotenv>=1.0",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "tenacity>=8.0",
 ]
 
 [project.scripts]
@@ -71,7 +74,10 @@ select = ["E", "F", "I", "N", "W", "UP", "B", "A", "C4", "SIM", "PTH", "PL", "RU
 ignore = ["PLR0912", "PLR0913", "PLR0915"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR2004", "S101"]
+# PLR2004: magic numbers in asserts are idiomatic.
+# S101:    pytest needs `assert`.
+# PLC0415: local imports inside tests are useful for isolation.
+"tests/**" = ["PLR2004", "S101", "PLC0415"]
 
 [tool.mypy]
 python_version = "3.14"
@@ -91,8 +97,9 @@ source = ["src/myhashtag"]
 branch = true
 
 [tool.coverage.report]
-# Branch 3 (feat/api-resilience-and-cli-polish) will raise this to 80.
-fail_under = 35
+# Reaching 80 % requires real EXIF/IPTC/XMP fixtures (city-tagged images
+# with embedded metadata). Tracked as a follow-up.
+fail_under = 70
 show_missing = true
 exclude_lines = [
     "pragma: no cover",
