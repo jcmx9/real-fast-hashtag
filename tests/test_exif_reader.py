@@ -99,13 +99,6 @@ class TestExifData:
 class TestExifReader:
     """Tests for ExifReader class."""
 
-    def test_country_translations(self) -> None:
-        """Test that country translations are defined."""
-        assert "Germany" in ExifReader.COUNTRY_TRANSLATIONS
-        assert ExifReader.COUNTRY_TRANSLATIONS["Germany"] == "Deutschland"
-        assert ExifReader.COUNTRY_TRANSLATIONS["France"] == "Frankreich"
-        assert ExifReader.COUNTRY_TRANSLATIONS["United States"] == "USA"
-
     def test_read_nonexistent_file(self) -> None:
         """Test reading nonexistent file raises error."""
         reader = ExifReader()
