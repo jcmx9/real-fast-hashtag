@@ -36,6 +36,41 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   authoritative pin).
 - `ExifReader.COUNTRY_TRANSLATIONS` (dead code — translations come from
   Nominatim).
+- `ImageAnalyzer.is_available()` (replaced by `Settings.require_api_key`).
+- The fragile text-parsing path in `ImageAnalyzer._parse_response` /
+  `_parse_hashtags` (model now returns structured data via tool use).
+
+### Added (branch 3: feat/api-resilience-and-cli-polish)
+- `myhashtag.config.Settings` (pydantic-settings) — single source for
+  API key, model, max tokens, cache dir, verbosity. Reads `.env`,
+  `~/.myhashtag.env`, `~/.env` in that order.
+- Anthropic call uses **forced tool use** (`emit_hashtag_analysis`) with
+  a JSON schema, removing brittle string parsing of the model's reply.
+- **Prompt caching** (`cache_control: ephemeral`) on the static system
+  prompt cuts repeat-call cost dramatically.
+- **Retry with exponential backoff** (`tenacity`) on `APIStatusError` /
+  `APIConnectionError`; `AuthenticationError` and `BadRequestError`
+  fail fast as `AnalysisError`.
+- `--version` / `-V` flag and a 4-level verbosity system (`-Q` silent,
+  default, `-v` verbose, `-vv` debug). Console logging is wired up from
+  the verbosity level.
+- Interactive `Prompt.ask` is now TTY-gated; the CLI no longer hangs in
+  pipelines or cron jobs.
+- `load_dotenv()` calls moved into the CLI callback (no more
+  import-time side effects).
+- SQLite-backed `GeocodeCache` under `~/.cache/myhashtag/geocode.sqlite`
+  (90-day TTL, coordinates rounded to 4 decimals) plus a
+  `geopy.extra.rate_limiter.RateLimiter` (1.1 s) to honour the
+  Nominatim ToS.
+- Tests for `Settings`, `GeocodeCache`, the tool-call parsing path, the
+  CLI integration (mocked analyzer), the `--version` flag, IPTC decoding,
+  and corrupt-image robustness. Coverage rose from ~36 % to ~71 %.
+
+### Changed (branch 3)
+- `pyproject.toml` adds `pydantic`, `pydantic-settings`, and `tenacity`.
+- `ImageAnalyzer.__init__(api_key=...)` → `ImageAnalyzer(settings=...)`.
+- API errors surface as `AnalysisError` (exit code 3) instead of a
+  generic `RuntimeError`.
 
 ## [0.1.0] - 2026-03-02
 

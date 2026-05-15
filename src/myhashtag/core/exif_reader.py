@@ -1,7 +1,11 @@
 """EXIF data extraction from images."""
 
+import json
 import logging
 import re
+import sqlite3
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +17,7 @@ from PIL.IptcImagePlugin import getiptcinfo
 
 try:
     from geopy.exc import GeocoderServiceError, GeocoderTimedOut
+    from geopy.extra.rate_limiter import RateLimiter
     from geopy.geocoders import Nominatim
 
     GEOPY_AVAILABLE = True
@@ -27,6 +32,12 @@ GPS_IFD_TAG = 0x8825
 XMP_TAG = 700
 # Minimum tuple length for a valid (deg, min, sec) GPS coordinate.
 GPS_COORD_PARTS = 3
+# Nominatim ToS: max 1 req/s. Use a small safety margin.
+NOMINATIM_MIN_DELAY = 1.1
+# Geocode cache TTL: 90 days. Cities don't move; a long TTL is fine.
+GEOCODE_TTL_SECONDS = 90 * 24 * 3600
+# Cache coordinates rounded to 4 decimals (~11 m precision).
+GEOCODE_COORD_PRECISION = 4
 
 
 @dataclass
@@ -103,19 +114,86 @@ class ExifData:
         return None
 
 
+class GeocodeCache:
+    """SQLite-backed cache for Nominatim reverse-geocode responses."""
+
+    def __init__(self, cache_dir: Path) -> None:
+        self.path = cache_dir / "geocode.sqlite"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with self._connect() as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS geocode ("
+                "lat REAL, lon REAL, lang TEXT, address_json TEXT, ts INTEGER,"
+                "PRIMARY KEY (lat, lon, lang))"
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(self.path)
+
+    @staticmethod
+    def _key(lat: float, lon: float) -> tuple[float, float]:
+        return (
+            round(lat, GEOCODE_COORD_PRECISION),
+            round(lon, GEOCODE_COORD_PRECISION),
+        )
+
+    def get(self, lat: float, lon: float, lang: str) -> dict[str, Any] | None:
+        klat, klon = self._key(lat, lon)
+        cutoff = int(time.time()) - GEOCODE_TTL_SECONDS
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT address_json FROM geocode WHERE lat=? AND lon=? AND lang=? AND ts>=?",
+                (klat, klon, lang, cutoff),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            data: dict[str, Any] = json.loads(row[0])
+        except json.JSONDecodeError:
+            return None
+        return data
+
+    def set(self, lat: float, lon: float, lang: str, address: dict[str, Any]) -> None:
+        klat, klon = self._key(lat, lon)
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO geocode (lat, lon, lang, address_json, ts) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (klat, klon, lang, json.dumps(address), int(time.time())),
+            )
+
+
 class ExifReader:
     """Extract EXIF metadata from images."""
 
-    def __init__(self) -> None:
-        """Initialize the EXIF reader."""
+    def __init__(self, cache_dir: Path | None = None) -> None:
+        """Initialize the EXIF reader.
+
+        Args:
+            cache_dir: Directory for the geocode cache. Defaults to
+                `~/.cache/myhashtag`.
+        """
         self._geocoder: Nominatim | None = None
+        self._reverse: Callable[..., Any] | None = None
+        self._cache_dir = cache_dir or (Path.home() / ".cache" / "myhashtag")
+        self._cache: GeocodeCache | None = None
 
     @property
     def geocoder(self) -> Nominatim | None:
-        """Lazy-initialize geocoder."""
+        """Lazy-initialize geocoder + rate limiter."""
         if self._geocoder is None and GEOPY_AVAILABLE:
             self._geocoder = Nominatim(user_agent="myhashtag-cli")
+            self._reverse = RateLimiter(
+                self._geocoder.reverse, min_delay_seconds=NOMINATIM_MIN_DELAY
+            )
         return self._geocoder
+
+    @property
+    def cache(self) -> GeocodeCache:
+        """Lazy-initialize the on-disk geocode cache."""
+        if self._cache is None:
+            self._cache = GeocodeCache(self._cache_dir)
+        return self._cache
 
     def read(self, image_path: str | Path) -> ExifData:
         """Read EXIF data from an image file.
@@ -322,35 +400,46 @@ class ExifReader:
         location = LocationInfo(latitude=lat, longitude=lon)
 
         if self.geocoder:
-            try:
-                # Zoom 10 = city level, not building level.
-                result_en = self.geocoder.reverse(
-                    f"{lat}, {lon}", language="en", timeout=10, zoom=10
-                )
-                if result_en and result_en.raw.get("address"):
-                    self._populate_from_address(location, result_en.raw["address"], lang="en")
+            for lang in ("en", "de"):
+                address = self._reverse_geocode(lat, lon, lang)
+                if address:
+                    self._populate_from_address(location, address, lang=lang)
 
-                result_de = self.geocoder.reverse(
-                    f"{lat}, {lon}", language="de", timeout=10, zoom=10
-                )
-                if result_de and result_de.raw.get("address"):
-                    self._populate_from_address(location, result_de.raw["address"], lang="de")
-
-                if location.city_en:
-                    location.location_tag = self._make_tag(location.city_en)
-                if location.district_en:
-                    location.district_tag = self._make_tag(location.district_en)
-                if location.region_en:
-                    location.region_tag = self._make_tag(location.region_en)
-                if location.country_en:
-                    location.country_tag_en = self._make_tag(location.country_en)
-                if location.country_de:
-                    location.country_tag_de = self._make_tag(location.country_de)
-
-            except (GeocoderTimedOut, GeocoderServiceError):
-                logger.debug("Geocoder failed for %s,%s", lat, lon, exc_info=True)
+            if location.city_en:
+                location.location_tag = self._make_tag(location.city_en)
+            if location.district_en:
+                location.district_tag = self._make_tag(location.district_en)
+            if location.region_en:
+                location.region_tag = self._make_tag(location.region_en)
+            if location.country_en:
+                location.country_tag_en = self._make_tag(location.country_en)
+            if location.country_de:
+                location.country_tag_de = self._make_tag(location.country_de)
 
         return location
+
+    def _reverse_geocode(self, lat: float, lon: float, lang: str) -> dict[str, Any] | None:
+        """Reverse-geocode `(lat, lon)` in `lang`, cached on disk."""
+        cached = self.cache.get(lat, lon, lang)
+        if cached is not None:
+            return cached
+
+        if self._reverse is None:
+            return None
+
+        try:
+            # Zoom 10 = city level, not building level.
+            result = self._reverse(f"{lat}, {lon}", language=lang, timeout=10, zoom=10)
+        except (GeocoderTimedOut, GeocoderServiceError):
+            logger.debug("Geocoder failed for %s,%s lang=%s", lat, lon, lang, exc_info=True)
+            return None
+
+        if not result or not result.raw.get("address"):
+            return None
+
+        address: dict[str, Any] = result.raw["address"]
+        self.cache.set(lat, lon, lang, address)
+        return address
 
     @staticmethod
     def _populate_from_address(location: LocationInfo, addr: dict[str, Any], *, lang: str) -> None:
