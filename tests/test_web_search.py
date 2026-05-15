@@ -39,7 +39,7 @@ class TestWebSearcher:
         assert searcher.search("") == []
         assert searcher.search("   ") == []
 
-    @patch("ddgs.DDGS")
+    @patch("myhashtag.core.web_search.DDGS")
     def test_search_returns_results(self, mock_ddgs: MagicMock) -> None:
         """Test search returns formatted results."""
         mock_instance = MagicMock()
@@ -59,7 +59,7 @@ class TestWebSearcher:
         assert results[0].snippet == "Body 1"
         assert results[0].url == "https://example1.com"
 
-    @patch("ddgs.DDGS")
+    @patch("myhashtag.core.web_search.DDGS")
     def test_search_handles_exception(self, mock_ddgs: MagicMock) -> None:
         """Test search handles exceptions gracefully."""
         mock_ddgs.side_effect = Exception("Network error")
@@ -69,7 +69,7 @@ class TestWebSearcher:
 
         assert results == []
 
-    @patch("ddgs.DDGS")
+    @patch("myhashtag.core.web_search.DDGS")
     def test_get_context_summary_with_results(self, mock_ddgs: MagicMock) -> None:
         """Test context summary includes user input and search results."""
         mock_instance = MagicMock()
@@ -95,7 +95,7 @@ class TestWebSearcher:
 
         assert "User provided context:" in summary
 
-    @patch("ddgs.DDGS")
+    @patch("myhashtag.core.web_search.DDGS")
     def test_get_context_summary_no_results(self, mock_ddgs: MagicMock) -> None:
         """Test context summary when search returns no results."""
         mock_instance = MagicMock()
