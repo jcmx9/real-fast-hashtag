@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- XMP parsing now goes through `defusedxml.ElementTree` instead of
+  `re.search` / stdlib `xml.etree`, which hardens against XXE,
+  billion-laughs, and external-entity attacks in attacker-controlled
+  images. New runtime dep `defusedxml>=0.7`, plus `types-defusedxml`
+  in the dev group.
+
 ## [0.2.0] - 2026-05-16
 
 ### Added
