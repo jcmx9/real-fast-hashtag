@@ -6,7 +6,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-<<<<<<< HEAD
 - GitHub Actions release workflow (`.github/workflows/release.yml`):
   triggered by `v*` tags, builds wheel + sdist with uv and uploads them
   to an auto-generated GitHub release.
@@ -15,14 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SECURITY.md` (private vulnerability reporting channel).
 - `CONTRIBUTING.md` (workflow, PR checklist, branch naming).
 - `.github/CODEOWNERS` (default reviewer = `@jcmx9`).
-=======
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`): ruff lint +
   format + mypy strict + pytest with coverage, matrixed over Python
   3.12/3.13/3.14, runs on every push and PR against `main` or `dev`.
 - `.pre-commit-config.yaml` with ruff, ruff-format, and the standard
   hygiene hooks (trailing whitespace, EOL, YAML/TOML syntax, large-file
   guard, merge-conflict, private-key detection).
->>>>>>> dev
 - Initial project skeleton committed to a fresh git repository.
 - Project author identity, `.gitignore`, `.env.example`, `LICENSE` (MIT),
   `README.md`, and this changelog.
