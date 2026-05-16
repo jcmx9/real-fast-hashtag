@@ -57,6 +57,7 @@ dev = [
     "bump-my-version>=1.1",
     "pre-commit>=3.7",
     "types-defusedxml>=0.7",
+    "piexif>=1.1",
 ]
 
 [tool.hatch.version]
@@ -99,9 +100,7 @@ source = ["src/myhashtag"]
 branch = true
 
 [tool.coverage.report]
-# Reaching 80 % requires real EXIF/IPTC/XMP fixtures (city-tagged images
-# with embedded metadata). Tracked as a follow-up.
-fail_under = 70
+fail_under = 80
 show_missing = true
 exclude_lines = [
     "pragma: no cover",

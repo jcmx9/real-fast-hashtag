@@ -193,6 +193,53 @@ class TestLocationTags:
         assert result.country_tag_de == "#frankreich"
 
 
+class TestRetryOnTransientErrors:
+    """The tenacity-wrapped _invoke_model retries on transient failures."""
+
+    @staticmethod
+    def _tool_response() -> MagicMock:
+        block = MagicMock()
+        block.type = "tool_use"
+        block.name = TOOL_NAME
+        block.input = {
+            "title_en": "X",
+            "title_de": "X",
+            "desc_en": "X",
+            "desc_de": "X",
+            "caption_en": [],
+            "caption_de": [],
+            "comment_en": [],
+            "comment_de": [],
+            "location_en": "",
+            "location_de": "",
+        }
+        resp = MagicMock()
+        resp.content = [block]
+        return resp
+
+    def test_retries_then_succeeds(self, settings: Settings) -> None:
+        from anthropic import APIConnectionError
+
+        fixture = Path(__file__).parent / "fixtures" / "sample.jpg"
+        analyzer = ImageAnalyzer(settings=settings)
+        analyzer.exif_reader = MagicMock()
+        analyzer.exif_reader.read.return_value.location = None
+        analyzer.exif_reader.read.return_value.camera_display = None
+        analyzer.exif_reader.read.return_value.date_taken = None
+        analyzer.exif_reader.read.return_value.title = None
+        analyzer.exif_reader.read.return_value.description = None
+        analyzer.exif_reader.read.return_value.keywords = []
+        analyzer.client = MagicMock()
+        # First call raises, second succeeds.
+        analyzer.client.messages.create.side_effect = [
+            APIConnectionError(request=MagicMock()),
+            self._tool_response(),
+        ]
+        result = analyzer.analyze(fixture)
+        assert result.title_en == "X"
+        assert analyzer.client.messages.create.call_count == 2
+
+
 class TestPrepareImage:
     """The progressive shrinker / base64 encoder."""
 
@@ -206,3 +253,24 @@ class TestPrepareImage:
         data, media_type = analyzer._prepare_image(path)
         assert media_type == "image/jpeg"
         assert len(data) > 0
+
+    def test_large_image_gets_resized(self, settings: Settings, tmp_path: Path) -> None:
+        # Random noise compresses poorly; 4000x4000 random JPEG comes in
+        # well above 4.5 MB, forcing the resize/quality-reduction loop.
+        import secrets
+
+        from PIL import Image as PILImage
+
+        path = tmp_path / "big.jpg"
+        random_bytes = secrets.token_bytes(4000 * 4000 * 3)
+        img = PILImage.frombytes("RGB", (4000, 4000), random_bytes)
+        img.save(path, format="JPEG", quality=95)
+        assert path.stat().st_size > 4_500_000
+
+        analyzer = ImageAnalyzer(settings=settings)
+        data, media_type = analyzer._prepare_image(path)
+        assert media_type == "image/jpeg"
+        # Decoded payload must fit under the API limit.
+        import base64
+
+        assert len(base64.b64decode(data)) <= 4_500_000

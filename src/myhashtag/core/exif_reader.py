@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 # PIL EXIF tag ID for GPSInfo IFD (used with Exif.get_ifd()).
 GPS_IFD_TAG = 0x8825
+# PIL EXIF tag ID for the Exif sub-IFD (Lens, Date, Focal, FNumber, ISO, …).
+EXIF_IFD_TAG = 0x8769
 # PIL EXIF tag ID for embedded XMP packet.
 XMP_TAG = 700
 # Minimum tuple length for a valid (deg, min, sec) GPS coordinate.
@@ -227,14 +229,17 @@ class ExifReader:
         try:
             with Image.open(path) as img:
                 exif = img.getexif()
-                if not exif:
-                    return exif_data
 
-                # Build labeled exif dictionary for top-level tags.
+                # Build labeled exif dictionary. getexif() returns only the
+                # main IFD; lens/date/aperture/iso etc. live in the Exif
+                # sub-IFD (0x8769) and have to be merged in explicitly.
+                # IPTC and XMP are independent of EXIF and run regardless.
                 labeled: dict[Any, Any] = {}
-                for tag_id, value in exif.items():
-                    tag = TAGS.get(tag_id, tag_id)
-                    labeled[tag] = value
+                if exif:
+                    exif_sub = exif.get_ifd(EXIF_IFD_TAG)
+                    for tag_id, value in {**dict(exif), **dict(exif_sub)}.items():
+                        tag = TAGS.get(tag_id, tag_id)
+                        labeled[tag] = value
 
                 exif_data.date_taken = self._parse_datetime(
                     labeled.get("DateTimeOriginal") or labeled.get("DateTime")
