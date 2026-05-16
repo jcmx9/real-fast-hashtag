@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- GitHub Actions release workflow (`.github/workflows/release.yml`):
+  triggered by `v*` tags, builds wheel + sdist with uv and uploads them
+  to an auto-generated GitHub release.
+- Dependabot config (`.github/dependabot.yml`): weekly pip +
+  github-actions updates targeting `dev`, grouped dev-dependency bumps.
+- `SECURITY.md` (private vulnerability reporting channel).
+- `CONTRIBUTING.md` (workflow, PR checklist, branch naming).
+- `.github/CODEOWNERS` (default reviewer = `@jcmx9`).
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`): ruff lint +
   format + mypy strict + pytest with coverage, matrixed over Python
   3.12/3.13/3.14, runs on every push and PR against `main` or `dev`.
