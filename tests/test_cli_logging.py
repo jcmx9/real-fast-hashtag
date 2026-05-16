@@ -2,7 +2,7 @@
 
 import logging
 
-from myhashtag.cli import _configure_logging
+from real_fast_hashtag.cli import _configure_logging
 
 
 def _root_handler_levels() -> list[int]:

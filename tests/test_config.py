@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from myhashtag.config import Settings
-from myhashtag.exceptions import ConfigError
+from real_fast_hashtag.config import Settings
+from real_fast_hashtag.exceptions import ConfigError
 
 
 def test_require_api_key_raises_when_missing(

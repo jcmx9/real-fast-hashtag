@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "myhashtag"
+name = "real-fast-hashtag"
 dynamic = ["version"]
 description = "Professional hashtag generator for photographers"
 readme = "README.md"
@@ -40,12 +40,12 @@ dependencies = [
 ]
 
 [project.scripts]
-myhashtag = "myhashtag.cli:app"
+rfhashtag = "real_fast_hashtag.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/jcmx9/myhashtag"
-Repository = "https://github.com/jcmx9/myhashtag"
-Issues = "https://github.com/jcmx9/myhashtag/issues"
+Homepage = "https://github.com/jcmx9/real-fast-hashtag"
+Repository = "https://github.com/jcmx9/real-fast-hashtag"
+Issues = "https://github.com/jcmx9/real-fast-hashtag/issues"
 
 [dependency-groups]
 dev = [
@@ -61,13 +61,13 @@ dev = [
 ]
 
 [tool.hatch.version]
-path = "src/myhashtag/__init__.py"
+path = "src/real_fast_hashtag/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/myhashtag"]
+packages = ["src/real_fast_hashtag"]
 
 [tool.bumpversion]
-current_version = "26.5.0"
+current_version = "26.5.1"
 commit = true
 tag = true
 tag_name = "v{new_version}"
@@ -80,7 +80,7 @@ serialize = [
 ]
 
 [[tool.bumpversion.files]]
-filename = "src/myhashtag/__init__.py"
+filename = "src/real_fast_hashtag/__init__.py"
 search = '__version__ = "{current_version}"'
 replace = '__version__ = "{new_version}"'
 
@@ -111,10 +111,10 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=src/myhashtag --cov-report=term-missing -n auto --strict-markers -ra"
+addopts = "--cov=src/real_fast_hashtag --cov-report=term-missing -n auto --strict-markers -ra"
 
 [tool.coverage.run]
-source = ["src/myhashtag"]
+source = ["src/real_fast_hashtag"]
 branch = true
 
 [tool.coverage.report]

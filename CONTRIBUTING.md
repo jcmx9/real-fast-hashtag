@@ -11,8 +11,8 @@ Thanks for your interest. This guide describes the workflow.
 ## Setting up
 
 ```bash
-git clone git@github.com:jcmx9/myhashtag.git
-cd myhashtag
+git clone git@github.com:jcmx9/real-fast-hashtag.git
+cd real-fast-hashtag
 uv sync --all-extras
 uv run pre-commit install
 ```

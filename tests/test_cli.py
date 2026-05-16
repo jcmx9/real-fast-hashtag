@@ -7,10 +7,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typer.testing import CliRunner
 
-from myhashtag import __version__
-from myhashtag.cli import _get_location_strings, app
-from myhashtag.core.exif_reader import ExifData, LocationInfo
-from myhashtag.core.image_analyzer import ImageAnalysisResult
+from real_fast_hashtag import __version__
+from real_fast_hashtag.cli import _get_location_strings, app
+from real_fast_hashtag.core.exif_reader import ExifData, LocationInfo
+from real_fast_hashtag.core.image_analyzer import ImageAnalysisResult
 
 runner = CliRunner()
 FIXTURE = Path(__file__).parent / "fixtures" / "sample.jpg"
@@ -110,15 +110,15 @@ class TestCLIIntegration:
         monkeypatch.chdir(tmp_path)
         # Patch the analyzer so even if the key somehow leaks in, we don't
         # call the real API.
-        with patch("myhashtag.cli.Settings.require_api_key") as mock_req:
-            from myhashtag.exceptions import ConfigError
+        with patch("real_fast_hashtag.cli.Settings.require_api_key") as mock_req:
+            from real_fast_hashtag.exceptions import ConfigError
 
             mock_req.side_effect = ConfigError("ANTHROPIC_API_KEY is not set.")
             result = runner.invoke(app, [str(FIXTURE), "--noprompt"])
         assert result.exit_code == 2  # ConfigError.exit_code
         assert "ANTHROPIC_API_KEY" in result.stdout
 
-    @patch("myhashtag.cli.ImageAnalyzer")
+    @patch("real_fast_hashtag.cli.ImageAnalyzer")
     def test_full_run_with_noprompt(
         self,
         mock_analyzer_cls: MagicMock,
@@ -145,7 +145,7 @@ class TestCLIIntegration:
         assert "#hill" in result.stdout
         assert "Hill" in result.stdout
 
-    @patch("myhashtag.cli.ImageAnalyzer")
+    @patch("real_fast_hashtag.cli.ImageAnalyzer")
     def test_silent_suppresses_output(
         self,
         mock_analyzer_cls: MagicMock,
@@ -162,7 +162,7 @@ class TestCLIIntegration:
         assert "MYHASHTAG" not in result.stdout
         assert "#x" not in result.stdout
 
-    @patch("myhashtag.cli.ImageAnalyzer")
+    @patch("real_fast_hashtag.cli.ImageAnalyzer")
     def test_verbose_flag_runs(
         self,
         mock_analyzer_cls: MagicMock,
@@ -175,7 +175,7 @@ class TestCLIIntegration:
         result = runner.invoke(app, [str(FIXTURE), "--noprompt", "-v"])
         assert result.exit_code == 0
 
-    @patch("myhashtag.cli.ImageAnalyzer")
+    @patch("real_fast_hashtag.cli.ImageAnalyzer")
     def test_debug_flag_runs(
         self,
         mock_analyzer_cls: MagicMock,
@@ -188,14 +188,14 @@ class TestCLIIntegration:
         result = runner.invoke(app, [str(FIXTURE), "--noprompt", "-vv"])
         assert result.exit_code == 0
 
-    @patch("myhashtag.cli.ImageAnalyzer")
+    @patch("real_fast_hashtag.cli.ImageAnalyzer")
     def test_analysis_error_exit_code(
         self,
         mock_analyzer_cls: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
     ) -> None:
-        from myhashtag.exceptions import AnalysisError
+        from real_fast_hashtag.exceptions import AnalysisError
 
         monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
         monkeypatch.setenv("HOME", str(tmp_path))

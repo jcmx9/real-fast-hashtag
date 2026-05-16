@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import piexif
 import pytest
 
-from myhashtag.core.exif_reader import ExifData, ExifReader, LocationInfo
+from real_fast_hashtag.core.exif_reader import ExifData, ExifReader, LocationInfo
 from tests._metadata_factory import make_jpeg, xmp_packet
 
 

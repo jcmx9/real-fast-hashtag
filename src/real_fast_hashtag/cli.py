@@ -1,4 +1,4 @@
-"""CLI interface for myhashtag."""
+"""CLI interface for rfhashtag."""
 
 import logging
 import sys
@@ -11,14 +11,14 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
 
-from myhashtag import __version__
-from myhashtag.config import Settings
-from myhashtag.core import ImageAnalysisResult, ImageAnalyzer
-from myhashtag.core.web_search import WebSearcher
-from myhashtag.exceptions import AnalysisError, ConfigError, MyHashtagError
+from real_fast_hashtag import __version__
+from real_fast_hashtag.config import Settings
+from real_fast_hashtag.core import ImageAnalysisResult, ImageAnalyzer
+from real_fast_hashtag.core.web_search import WebSearcher
+from real_fast_hashtag.exceptions import AnalysisError, ConfigError, MyHashtagError
 
 app = typer.Typer(
-    name="myhashtag",
+    name="rfhashtag",
     help=f"AI-powered hashtag generator for photographers (v{__version__}).",
     add_completion=False,
     no_args_is_help=True,
@@ -31,9 +31,9 @@ DEBUG_VERBOSITY = 3
 
 
 def _load_dotenv_files() -> None:
-    """Load .env from the cwd, ~/.myhashtag.env, and ~/.env (in that order)."""
+    """Load .env from the cwd, ~/.rfhashtag.env, and ~/.env (in that order)."""
     load_dotenv()
-    load_dotenv(Path.home() / ".myhashtag.env")
+    load_dotenv(Path.home() / ".rfhashtag.env")
     load_dotenv(Path.home() / ".env")
 
 
@@ -63,7 +63,7 @@ def _configure_logging(verbosity: int) -> None:
 
 def _version_callback(value: bool) -> None:
     if value:
-        typer.echo(f"myhashtag {__version__}")
+        typer.echo(f"rfhashtag {__version__}")
         raise typer.Exit()
 
 

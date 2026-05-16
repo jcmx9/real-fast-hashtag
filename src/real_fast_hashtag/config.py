@@ -5,25 +5,25 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from myhashtag.exceptions import ConfigError
+from real_fast_hashtag.exceptions import ConfigError
 
 
 class Settings(BaseSettings):
-    """All runtime settings for myhashtag.
+    """All runtime settings for rfhashtag.
 
     Values are loaded from (in order of precedence):
 
     1. Explicit constructor arguments
-    2. Environment variables (prefixed `MYHASHTAG_`, except the Anthropic
+    2. Environment variables (prefixed `RFHASHTAG_`, except the Anthropic
        key which keeps its conventional name)
     3. `.env` in the current directory
-    4. `~/.myhashtag.env`
+    4. `~/.rfhashtag.env`
     5. `~/.env`
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="MYHASHTAG_",
-        env_file=(".env", str(Path.home() / ".myhashtag.env"), str(Path.home() / ".env")),
+        env_prefix="RFHASHTAG_",
+        env_file=(".env", str(Path.home() / ".rfhashtag.env"), str(Path.home() / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = Field(default="", validation_alias="ANTHROPIC_API_KEY")
     anthropic_model: str = "claude-sonnet-4-6"
     max_tokens: int = 2048
-    cache_dir: Path = Field(default_factory=lambda: Path.home() / ".cache" / "myhashtag")
+    cache_dir: Path = Field(default_factory=lambda: Path.home() / ".cache" / "rfhashtag")
     verbosity: int = 1
 
     def require_api_key(self) -> str:

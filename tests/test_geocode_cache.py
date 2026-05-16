@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from myhashtag.core.exif_reader import GeocodeCache
+from real_fast_hashtag.core.exif_reader import GeocodeCache
 
 
 def test_set_then_get_round_trip(tmp_path: Path) -> None:

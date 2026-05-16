@@ -1,8 +1,8 @@
-"""Custom exception hierarchy for myhashtag."""
+"""Custom exception hierarchy for rfhashtag."""
 
 
 class MyHashtagError(Exception):
-    """Base exception for all myhashtag errors."""
+    """Base exception for all rfhashtag errors."""
 
     exit_code: int = 1
 
