@@ -120,12 +120,16 @@ class GeocodeCache:
     def __init__(self, cache_dir: Path) -> None:
         self.path = cache_dir / "geocode.sqlite"
         cache_dir.mkdir(parents=True, exist_ok=True)
-        with self._connect() as conn:
-            conn.execute(
-                "CREATE TABLE IF NOT EXISTS geocode ("
-                "lat REAL, lon REAL, lang TEXT, address_json TEXT, ts INTEGER,"
-                "PRIMARY KEY (lat, lon, lang))"
-            )
+        conn = self._connect()
+        try:
+            with conn:
+                conn.execute(
+                    "CREATE TABLE IF NOT EXISTS geocode ("
+                    "lat REAL, lon REAL, lang TEXT, address_json TEXT, ts INTEGER,"
+                    "PRIMARY KEY (lat, lon, lang))"
+                )
+        finally:
+            conn.close()
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.path)
@@ -140,11 +144,14 @@ class GeocodeCache:
     def get(self, lat: float, lon: float, lang: str) -> dict[str, Any] | None:
         klat, klon = self._key(lat, lon)
         cutoff = int(time.time()) - GEOCODE_TTL_SECONDS
-        with self._connect() as conn:
+        conn = self._connect()
+        try:
             row = conn.execute(
                 "SELECT address_json FROM geocode WHERE lat=? AND lon=? AND lang=? AND ts>=?",
                 (klat, klon, lang, cutoff),
             ).fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         try:
@@ -155,12 +162,16 @@ class GeocodeCache:
 
     def set(self, lat: float, lon: float, lang: str, address: dict[str, Any]) -> None:
         klat, klon = self._key(lat, lon)
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO geocode (lat, lon, lang, address_json, ts) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (klat, klon, lang, json.dumps(address), int(time.time())),
-            )
+        conn = self._connect()
+        try:
+            with conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO geocode (lat, lon, lang, address_json, ts) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (klat, klon, lang, json.dumps(address), int(time.time())),
+                )
+        finally:
+            conn.close()
 
 
 class ExifReader:
