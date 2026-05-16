@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-05-16
+
 ### Added
 - GitHub Actions release workflow (`.github/workflows/release.yml`):
   triggered by `v*` tags, builds wheel + sdist with uv and uploads them
@@ -92,3 +94,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - First working release: Claude Vision image analysis, EXIF reverse
   geocoding via Nominatim, DDGS context enrichment, bilingual hashtag
   generation.
+
+[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jcmx9/myhashtag/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/jcmx9/myhashtag/releases/tag/v0.1.0
