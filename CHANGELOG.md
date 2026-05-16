@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- GitHub Actions release workflow (`.github/workflows/release.yml`):
+  triggered by `v*` tags, builds wheel + sdist with uv and uploads them
+  to an auto-generated GitHub release.
+- Dependabot config (`.github/dependabot.yml`): weekly pip +
+  github-actions updates targeting `dev`, grouped dev-dependency bumps.
+- `SECURITY.md` (private vulnerability reporting channel).
+- `CONTRIBUTING.md` (workflow, PR checklist, branch naming).
+- `.github/CODEOWNERS` (default reviewer = `@jcmx9`).
 - Initial project skeleton committed to a fresh git repository.
 - Project author identity, `.gitignore`, `.env.example`, `LICENSE` (MIT),
   `README.md`, and this changelog.
