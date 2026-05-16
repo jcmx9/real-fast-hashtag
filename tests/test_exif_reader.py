@@ -2,10 +2,13 @@
 
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import piexif
 import pytest
 
 from myhashtag.core.exif_reader import ExifData, ExifReader, LocationInfo
+from tests._metadata_factory import make_jpeg, xmp_packet
 
 
 class TestLocationInfo:
@@ -176,3 +179,104 @@ class TestExifReader:
         reader._reverse = None
         result = reader.read(fixture)
         assert isinstance(result, ExifData)
+
+
+class TestReadFullMetadata:
+    """End-to-end EXIF parsing through a programmatically-built JPEG."""
+
+    def test_reads_camera_and_exposure_fields(self, tmp_path: Path) -> None:
+        path = make_jpeg(
+            tmp_path / "shot.jpg",
+            zeroth={
+                piexif.ImageIFD.Make: b"Leica",
+                piexif.ImageIFD.Model: b"Q3",
+            },
+            exif_ifd={
+                piexif.ExifIFD.LensModel: "Summilux 28mm",
+                piexif.ExifIFD.DateTimeOriginal: b"2024:11:02 12:39:26",
+                piexif.ExifIFD.FocalLength: (28, 1),
+                piexif.ExifIFD.FNumber: (17, 10),
+                piexif.ExifIFD.ExposureTime: (1, 250),
+                piexif.ExifIFD.ISOSpeedRatings: 400,
+            },
+        )
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        result = reader.read(path)
+
+        assert result.camera_make == "Leica"
+        assert result.camera_model == "Q3"
+        assert result.camera_display == "Leica Q3"
+        assert result.lens_model == "Summilux 28mm"
+        assert result.date_taken == datetime(2024, 11, 2, 12, 39, 26)
+        assert result.iso == 400
+        assert result.focal_length is not None and "28" in result.focal_length
+        assert result.aperture is not None and "1.7" in result.aperture
+        assert result.shutter_speed == "1/250s"
+
+    def test_reads_gps_with_mocked_geocoder(self, tmp_path: Path) -> None:
+        # Cologne: 50°56'15"N, 6°57'37"E
+        path = make_jpeg(
+            tmp_path / "gps.jpg",
+            gps={
+                piexif.GPSIFD.GPSLatitudeRef: b"N",
+                piexif.GPSIFD.GPSLatitude: ((50, 1), (56, 1), (15, 1)),
+                piexif.GPSIFD.GPSLongitudeRef: b"E",
+                piexif.GPSIFD.GPSLongitude: ((6, 1), (57, 1), (37, 1)),
+            },
+        )
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        # Inject a fake rate-limited reverse callable.
+        fake_result = MagicMock()
+        fake_result.raw = {
+            "address": {
+                "city": "Cologne",
+                "country": "Germany",
+                "state": "North Rhine-Westphalia",
+                "suburb": "Altstadt-Nord",
+            }
+        }
+        reader._geocoder = MagicMock()
+        reader._reverse = MagicMock(return_value=fake_result)
+
+        result = reader.read(path)
+        assert result.location is not None
+        assert abs(result.location.latitude - 50.9375) < 1e-3
+        assert result.location.city_en == "Cologne"
+        assert result.location.country_en == "Germany"
+        assert result.location.location_tag == "#cologne"
+        assert result.location.country_tag_en == "#germany"
+        # Two reverse calls (en + de), both cached on disk afterwards.
+        assert reader._reverse.call_count == 2
+        # Second read of the same image should hit the cache, not the network.
+        reader._reverse.reset_mock()
+        reader.read(path)
+        assert reader._reverse.call_count == 0
+
+
+class TestXMPParsing:
+    """defusedxml-based XMP path."""
+
+    def test_reads_xmp_dublin_core(self, tmp_path: Path) -> None:
+        xmp = xmp_packet(
+            title="Sunset Over Cologne",
+            description="The Rhine at dusk.",
+            subjects=["rhine", "sunset", "cologne"],
+        )
+        path = make_jpeg(tmp_path / "xmp.jpg", xmp=xmp)
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        result = reader.read(path)
+        assert result.title == "Sunset Over Cologne"
+        assert result.description == "The Rhine at dusk."
+        assert result.keywords == ["rhine", "sunset", "cologne"]
+
+    def test_malformed_xmp_does_not_raise(self, tmp_path: Path) -> None:
+        path = make_jpeg(
+            tmp_path / "bad.jpg",
+            xmp=b"<not really xml",
+        )
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        # Should yield ExifData without title/description and without crashing.
+        result = reader.read(path)
+        assert result.title is None
+        assert result.description is None
+        assert result.keywords == []

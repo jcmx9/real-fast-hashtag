@@ -8,7 +8,8 @@ import pytest
 from typer.testing import CliRunner
 
 from myhashtag import __version__
-from myhashtag.cli import app
+from myhashtag.cli import _get_location_strings, app
+from myhashtag.core.exif_reader import ExifData, LocationInfo
 from myhashtag.core.image_analyzer import ImageAnalysisResult
 
 runner = CliRunner()
@@ -42,6 +43,46 @@ class TestCLI:
         result = runner.invoke(app, [])
         # Typer's no_args_is_help routes to help text and exits 2.
         assert result.exit_code != 0
+
+
+class TestGetLocationStrings:
+    """_get_location_strings covers both EXIF and AI fallback branches."""
+
+    def test_prefers_exif_gps(self) -> None:
+        loc = LocationInfo(
+            latitude=50.94,
+            longitude=6.96,
+            city_en="Cologne",
+            city_de="Köln",
+            country_en="Germany",
+            country_de="Deutschland",
+        )
+        exif = ExifData(location=loc)
+        result = ImageAnalysisResult(
+            exif=exif,
+            location_en="Berlin, Germany",  # AI guess, should be ignored
+            location_de="Berlin, Deutschland",
+        )
+        de, en = _get_location_strings(result)
+        assert "Köln" in de
+        assert "Cologne" in en
+        # AI guess ignored.
+        assert "Berlin" not in en
+
+    def test_falls_back_to_ai(self) -> None:
+        result = ImageAnalysisResult(
+            location_en="Berlin, Germany",
+            location_de="Berlin, Deutschland",
+        )
+        de, en = _get_location_strings(result)
+        assert "Berlin" in de
+        assert "Berlin" in en
+
+    def test_mirrors_single_language(self) -> None:
+        result = ImageAnalysisResult(location_en="Tokyo, Japan")
+        de, en = _get_location_strings(result)
+        assert de == "Tokyo, Japan"
+        assert en == "Tokyo, Japan"
 
     def test_help_lists_verbosity_flags(self) -> None:
         # Force a wide terminal so rich does not wrap "--silent" etc. across
@@ -120,6 +161,32 @@ class TestCLIIntegration:
         assert result.exit_code == 0
         assert "MYHASHTAG" not in result.stdout
         assert "#x" not in result.stdout
+
+    @patch("myhashtag.cli.ImageAnalyzer")
+    def test_verbose_flag_runs(
+        self,
+        mock_analyzer_cls: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+        monkeypatch.setenv("HOME", str(tmp_path))
+        mock_analyzer_cls.return_value.analyze.return_value = ImageAnalysisResult(title_en="X")
+        result = runner.invoke(app, [str(FIXTURE), "--noprompt", "-v"])
+        assert result.exit_code == 0
+
+    @patch("myhashtag.cli.ImageAnalyzer")
+    def test_debug_flag_runs(
+        self,
+        mock_analyzer_cls: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+        monkeypatch.setenv("HOME", str(tmp_path))
+        mock_analyzer_cls.return_value.analyze.return_value = ImageAnalysisResult(title_en="X")
+        result = runner.invoke(app, [str(FIXTURE), "--noprompt", "-vv"])
+        assert result.exit_code == 0
 
     @patch("myhashtag.cli.ImageAnalyzer")
     def test_analysis_error_exit_code(
