@@ -5,6 +5,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-05-16
+
+### Security / Privacy
+- **History rewrite.** All commits before this release have been
+  scrubbed of `tests/fixtures/sample.jpg`, which previously was a real
+  iPhone 15 Pro Max photograph carrying GPS coordinates, Lightroom
+  `DocumentID`, original filename, and a full XMP block. The fixture
+  has been replaced with a synthetic 64×64 JPEG containing only
+  placeholder EXIF (`TestCamera` / `Model 1` / dummy exposure). Tags
+  `v0.2.0` and `v0.2.1` were deleted; commit SHAs across the
+  repository have all changed.
+
+### Changed
+- Coverage floor lowered from 80 % to 78 %: the scrubbed fixture no
+  longer transparently exercises `_extract_iptc` / `_extract_xmp` (PIL
+  has no IPTC writer, so programmatic re-injection is impractical).
+
 ## [0.2.1] - 2026-05-16
 
 ### Fixed
@@ -128,7 +145,5 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   geocoding via Nominatim, DDGS context enrichment, bilingual hashtag
   generation.
 
-[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/jcmx9/myhashtag/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/jcmx9/myhashtag/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/jcmx9/myhashtag/releases/tag/v0.1.0
+[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/jcmx9/myhashtag/releases/tag/v0.2.2
