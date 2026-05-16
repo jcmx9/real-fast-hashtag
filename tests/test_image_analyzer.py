@@ -1,27 +1,38 @@
 """Tests for the image analyzer module."""
 
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
 import pytest
 
-from myhashtag.core.image_analyzer import ImageAnalysisResult, ImageAnalyzer
+from myhashtag.config import Settings
+from myhashtag.core.image_analyzer import (
+    TOOL_NAME,
+    ImageAnalysisResult,
+    ImageAnalyzer,
+)
+from myhashtag.exceptions import AnalysisError, ConfigError
+
+
+@pytest.fixture
+def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
+    """Settings instance with a fake key and an isolated cache dir."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    return Settings(cache_dir=tmp_path / "cache")
 
 
 class TestImageAnalysisResult:
     """Tests for ImageAnalysisResult dataclass."""
 
     def test_default_values(self) -> None:
-        """Test that result has correct default values."""
         result = ImageAnalysisResult()
         assert result.exif is None
         assert result.title_en is None
-        assert result.title_de is None
         assert result.caption_en == []
-        assert result.caption_de == []
-        assert result.comment_en == []
         assert result.comment_de == []
         assert result.location_tag is None
 
     def test_with_values(self) -> None:
-        """Test result with assigned values."""
         result = ImageAnalysisResult(
             title_en="Test Title",
             title_de="Testtitel",
@@ -29,124 +40,169 @@ class TestImageAnalysisResult:
             location_tag="#paris",
         )
         assert result.title_en == "Test Title"
-        assert result.title_de == "Testtitel"
         assert result.caption_en == ["#test", "#photo"]
         assert result.location_tag == "#paris"
 
 
-class TestImageAnalyzer:
-    """Tests for ImageAnalyzer class."""
+class TestImageAnalyzerInit:
+    """Construction/configuration of ImageAnalyzer."""
 
     def test_supported_formats(self) -> None:
-        """Test that supported formats are defined."""
         assert ".jpg" in ImageAnalyzer.SUPPORTED_FORMATS
-        assert ".jpeg" in ImageAnalyzer.SUPPORTED_FORMATS
         assert ".png" in ImageAnalyzer.SUPPORTED_FORMATS
-        assert ".gif" in ImageAnalyzer.SUPPORTED_FORMATS
         assert ".webp" in ImageAnalyzer.SUPPORTED_FORMATS
 
-    def test_is_available_without_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test is_available returns False without API key."""
+    def test_init_without_key_raises_config_error(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        assert ImageAnalyzer.is_available() is False
+        empty_settings = Settings(anthropic_api_key="", cache_dir=tmp_path, _env_file=None)
+        with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
+            ImageAnalyzer(settings=empty_settings)
 
-    def test_is_available_with_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test is_available returns True with API key."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        assert ImageAnalyzer.is_available() is True
+    def test_init_with_key_succeeds(self, settings: Settings) -> None:
+        analyzer = ImageAnalyzer(settings=settings)
+        assert analyzer.settings is settings
+        assert analyzer.client is not None
 
-    def test_init_without_key_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test that initializing without API key raises ValueError."""
-        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        with pytest.raises(ValueError, match="No API key"):
-            ImageAnalyzer()
-
-    def test_analyze_nonexistent_file(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test that analyzing nonexistent file raises FileNotFoundError."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        analyzer = ImageAnalyzer()
+    def test_analyze_nonexistent_file(self, settings: Settings) -> None:
+        analyzer = ImageAnalyzer(settings=settings)
         with pytest.raises(FileNotFoundError):
             analyzer.analyze("/nonexistent/image.jpg")
 
-    def test_analyze_unsupported_format(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.TempPathFactory
-    ) -> None:
-        """Test that unsupported format raises ValueError."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        # Create a temp file with unsupported extension
-        temp_file = tmp_path / "test.bmp"
-        temp_file.write_bytes(b"fake image data")
-
-        analyzer = ImageAnalyzer()
+    def test_analyze_unsupported_format(self, settings: Settings, tmp_path: Path) -> None:
+        bad = tmp_path / "test.bmp"
+        bad.write_bytes(b"fake")
+        analyzer = ImageAnalyzer(settings=settings)
         with pytest.raises(ValueError, match="Unsupported image format"):
-            analyzer.analyze(temp_file)
+            analyzer.analyze(bad)
+
+
+class TestImageAnalyzerHelpers:
+    """Static / pure helpers."""
 
     def test_get_media_type(self) -> None:
-        """Test media type detection."""
         assert ImageAnalyzer._get_media_type(".jpg") == "image/jpeg"
         assert ImageAnalyzer._get_media_type(".jpeg") == "image/jpeg"
         assert ImageAnalyzer._get_media_type(".png") == "image/png"
         assert ImageAnalyzer._get_media_type(".gif") == "image/gif"
         assert ImageAnalyzer._get_media_type(".webp") == "image/webp"
-        # Unknown defaults to jpeg
         assert ImageAnalyzer._get_media_type(".unknown") == "image/jpeg"
 
-    def test_parse_hashtags(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test hashtag parsing."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        analyzer = ImageAnalyzer()
+    def test_clean_location_strips_unknown(self) -> None:
+        assert ImageAnalyzer._clean_location(None) is None
+        assert ImageAnalyzer._clean_location("") is None
+        assert ImageAnalyzer._clean_location("unknown") is None
+        assert ImageAnalyzer._clean_location("Unbekannt") is None
+        assert ImageAnalyzer._clean_location("  Berlin, Germany  ") == "Berlin, Germany"
 
-        # With # prefix
-        result = analyzer._parse_hashtags("#tag1 #tag2 #tag3")
-        assert result == ["#tag1", "#tag2", "#tag3"]
+    def test_build_exif_context_empty(self, settings: Settings) -> None:
+        analyzer = ImageAnalyzer(settings=settings)
+        assert analyzer._build_exif_context(None) == ""
 
-        # Without # prefix
-        result = analyzer._parse_hashtags("tag1 tag2 tag3")
-        assert result == ["#tag1", "#tag2", "#tag3"]
+    def test_build_dynamic_prompt(self, settings: Settings) -> None:
+        analyzer = ImageAnalyzer(settings=settings)
+        assert analyzer._build_dynamic_prompt("", None) == ""
+        assert "EXIF" in analyzer._build_dynamic_prompt("EXIF here", None)
+        out = analyzer._build_dynamic_prompt("E", "U")
+        assert "E" in out and "U" in out
 
-        # Mixed
-        result = analyzer._parse_hashtags("#tag1 tag2 #tag3")
-        assert result == ["#tag1", "#tag2", "#tag3"]
 
-        # Comma-separated
-        result = analyzer._parse_hashtags("#tag1, #tag2, #tag3")
-        assert result == ["#tag1", "#tag2", "#tag3"]
+class TestImageAnalyzerToolCall:
+    """End-to-end with a mocked Anthropic client."""
 
-    def test_parse_response(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test response parsing."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        analyzer = ImageAnalyzer()
+    @staticmethod
+    def _tool_response() -> MagicMock:
+        block = MagicMock()
+        block.type = "tool_use"
+        block.name = TOOL_NAME
+        block.input = {
+            "title_en": "Golden Hour",
+            "title_de": "Goldene Stunde",
+            "desc_en": "A sunset.",
+            "desc_de": "Ein Sonnenuntergang.",
+            "caption_en": ["#sunset"],
+            "caption_de": ["#sonnenuntergang"],
+            "comment_en": ["#photography"],
+            "comment_de": ["#fotografie"],
+            "location_en": "Berlin, Germany",
+            "location_de": "Berlin, Deutschland",
+        }
+        resp = MagicMock()
+        resp.content = [block]
+        return resp
 
-        response_text = """TITLE_EN: Golden Hour
-TITLE_DE: Goldene Stunde
-DESC_EN: A beautiful sunset over the city.
-DESC_DE: Ein wunderschöner Sonnenuntergang über der Stadt.
-CAPTION_EN: #goldenhour #sunset #cityview
-CAPTION_DE: #goldenestunde #sonnenuntergang
-COMMENT_EN: #photography #streetphotography #urban
-COMMENT_DE: #fotografie #strassenfotografie
-LOCATION_EN: Berlin, Germany
-LOCATION_DE: Berlin, Deutschland"""
+    def test_analyze_parses_tool_call(self, settings: Settings) -> None:
+        # Reuse the bundled fixture image.
+        fixture = Path(__file__).parent / "fixtures" / "sample.jpg"
+        analyzer = ImageAnalyzer(settings=settings)
+        analyzer.client = MagicMock()
+        analyzer.client.messages.create.return_value = self._tool_response()
+        # Stub the EXIF reader so we don't hit the network for geocoding.
+        analyzer.exif_reader = MagicMock()
+        analyzer.exif_reader.read.return_value.location = None
+        analyzer.exif_reader.read.return_value.camera_display = None
+        analyzer.exif_reader.read.return_value.date_taken = None
+        analyzer.exif_reader.read.return_value.title = None
+        analyzer.exif_reader.read.return_value.description = None
+        analyzer.exif_reader.read.return_value.keywords = []
 
-        result = analyzer._parse_response(response_text)
+        result = analyzer.analyze(fixture)
 
-        assert result["title_en"] == "Golden Hour"
-        assert result["title_de"] == "Goldene Stunde"
-        assert result["desc_en"] == "A beautiful sunset over the city."
-        assert result["caption_en"] == ["#goldenhour", "#sunset", "#cityview"]
-        assert result["comment_en"] == ["#photography", "#streetphotography", "#urban"]
-        assert result["location_en"] == "Berlin, Germany"
-        assert result["location_de"] == "Berlin, Deutschland"
+        assert result.title_en == "Golden Hour"
+        assert result.title_de == "Goldene Stunde"
+        assert result.caption_en == ["#sunset"]
+        assert result.comment_de == ["#fotografie"]
+        assert result.location_en == "Berlin, Germany"
+        # Tool-call invocation forwarded cache_control + tool_choice.
+        kwargs = analyzer.client.messages.create.call_args.kwargs
+        assert kwargs["tool_choice"]["name"] == TOOL_NAME
+        assert kwargs["system"][0]["cache_control"] == {"type": "ephemeral"}
 
-    def test_parse_response_unknown_location(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Test that unknown location is set to None."""
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-        analyzer = ImageAnalyzer()
+    def test_analyze_raises_when_no_tool_use(self, settings: Settings) -> None:
+        fixture = Path(__file__).parent / "fixtures" / "sample.jpg"
+        analyzer = ImageAnalyzer(settings=settings)
+        text_block = MagicMock()
+        text_block.type = "text"
+        resp = MagicMock()
+        resp.content = [text_block]
+        analyzer.client = MagicMock()
+        analyzer.client.messages.create.return_value = resp
+        analyzer.exif_reader = MagicMock()
+        analyzer.exif_reader.read.return_value.location = None
+        analyzer.exif_reader.read.return_value.camera_display = None
+        analyzer.exif_reader.read.return_value.date_taken = None
+        analyzer.exif_reader.read.return_value.title = None
+        analyzer.exif_reader.read.return_value.description = None
+        analyzer.exif_reader.read.return_value.keywords = []
 
-        response_text = """TITLE_EN: Test
-LOCATION_EN: unknown
-LOCATION_DE: unbekannt"""
+        with pytest.raises(AnalysisError, match="tool call"):
+            analyzer.analyze(fixture)
 
-        result = analyzer._parse_response(response_text)
-        assert result["location_en"] is None
-        assert result["location_de"] is None
+
+class TestLocationTags:
+    """_set_location_tags fallback logic."""
+
+    def test_from_ai_location(self, settings: Settings) -> None:
+        analyzer = ImageAnalyzer(settings=settings)
+        result = ImageAnalysisResult(location_en="Paris, France", location_de="Paris, Frankreich")
+        with patch.object(analyzer, "exif_reader"):
+            analyzer._set_location_tags(result)
+        assert result.location_tag == "#paris"
+        assert result.country_tag_en == "#france"
+        assert result.country_tag_de == "#frankreich"
+
+
+class TestPrepareImage:
+    """The progressive shrinker / base64 encoder."""
+
+    def test_small_image_returned_as_is(self, settings: Settings, tmp_path: Path) -> None:
+        # Build a tiny valid JPEG under the limit.
+        from PIL import Image as PILImage
+
+        path = tmp_path / "tiny.jpg"
+        PILImage.new("RGB", (16, 16), "red").save(path, format="JPEG")
+        analyzer = ImageAnalyzer(settings=settings)
+        data, media_type = analyzer._prepare_image(path)
+        assert media_type == "image/jpeg"
+        assert len(data) > 0

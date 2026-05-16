@@ -1,8 +1,15 @@
 """Web search module for enriching user context."""
 
+import logging
 from dataclasses import dataclass
 
 from ddgs import DDGS
+
+logger = logging.getLogger(__name__)
+
+# Cap user-supplied queries to prevent prompt-injection payloads or
+# accidental abuse via the downstream LLM call.
+MAX_QUERY_LEN = 500
 
 
 @dataclass
@@ -32,16 +39,18 @@ class WebSearcher:
             query: The search query.
 
         Returns:
-            List of search results.
+            List of search results. Empty on failure (graceful degradation).
         """
-        if not query.strip():
+        cleaned = query.strip()[:MAX_QUERY_LEN]
+        if not cleaned:
             return []
 
         try:
             with DDGS() as ddgs:
-                results = list(ddgs.text(query, max_results=self.max_results))
+                results = list(ddgs.text(cleaned, max_results=self.max_results))
         except Exception:
-            # If search fails, return empty results (graceful degradation)
+            # ddgs does not expose a stable exception hierarchy; log and degrade.
+            logger.debug("DDGS search failed for %r", cleaned, exc_info=True)
             return []
 
         return [

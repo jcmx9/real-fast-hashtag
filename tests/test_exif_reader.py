@@ -1,6 +1,7 @@
 """Tests for the EXIF reader module."""
 
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -99,13 +100,6 @@ class TestExifData:
 class TestExifReader:
     """Tests for ExifReader class."""
 
-    def test_country_translations(self) -> None:
-        """Test that country translations are defined."""
-        assert "Germany" in ExifReader.COUNTRY_TRANSLATIONS
-        assert ExifReader.COUNTRY_TRANSLATIONS["Germany"] == "Deutschland"
-        assert ExifReader.COUNTRY_TRANSLATIONS["France"] == "Frankreich"
-        assert ExifReader.COUNTRY_TRANSLATIONS["United States"] == "USA"
-
     def test_read_nonexistent_file(self) -> None:
         """Test reading nonexistent file raises error."""
         reader = ExifReader()
@@ -146,3 +140,39 @@ class TestExifReader:
         assert reader._convert_to_degrees(None) is None
         assert reader._convert_to_degrees((50,)) is None
         assert reader._convert_to_degrees((50, 56)) is None
+
+    def test_make_tag(self) -> None:
+        reader = ExifReader()
+        assert reader._make_tag("Cologne") == "#cologne"
+        assert reader._make_tag("New York") == "#newyork"
+        assert reader._make_tag("Stratford-upon-Avon") == "#stratforduponavon"
+
+    def test_decode_iptc_bytes_utf8(self) -> None:
+        reader = ExifReader()
+        assert reader._decode_iptc_value(b"Hello") == "Hello"
+
+    def test_decode_iptc_bytes_latin1_fallback(self) -> None:
+        reader = ExifReader()
+        # 0xe4 ("ä" in latin-1) is invalid as standalone UTF-8.
+        assert reader._decode_iptc_value(b"\xe4") == "ä"
+
+    def test_decode_iptc_str_passthrough(self) -> None:
+        reader = ExifReader()
+        assert reader._decode_iptc_value("plain") == "plain"
+
+    def test_read_returns_partial_on_corrupt_image(self, tmp_path: Path) -> None:
+        bad = tmp_path / "not.jpg"
+        bad.write_bytes(b"definitely not an image")
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        # Should not raise even on garbage input.
+        result = reader.read(bad)
+        assert isinstance(result, ExifData)
+
+    def test_read_sample_fixture(self, tmp_path: Path) -> None:
+        fixture = Path(__file__).parent / "fixtures" / "sample.jpg"
+        reader = ExifReader(cache_dir=tmp_path / "cache")
+        # Don't hit the network: stub the geocoder so reverse-geocoding is skipped.
+        reader._geocoder = None
+        reader._reverse = None
+        result = reader.read(fixture)
+        assert isinstance(result, ExifData)
