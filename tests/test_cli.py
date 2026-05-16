@@ -1,5 +1,6 @@
 """Tests for the CLI interface."""
 
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -43,12 +44,15 @@ class TestCLI:
         assert result.exit_code != 0
 
     def test_help_lists_verbosity_flags(self) -> None:
-        result = runner.invoke(app, ["--help"])
-        # Rich-rendered help can wrap; check that the long-form flags appear.
-        assert "--silent" in result.stdout
-        assert "--verbose" in result.stdout
-        assert "--debug" in result.stdout
-        assert "--noprompt" in result.stdout
+        # Force a wide terminal so rich does not wrap "--silent" etc. across
+        # lines, and strip ANSI so the assertion sees plain text on every
+        # platform.
+        result = runner.invoke(app, ["--help"], env={"COLUMNS": "200"})
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
+        assert "--silent" in plain
+        assert "--verbose" in plain
+        assert "--debug" in plain
+        assert "--noprompt" in plain
 
 
 class TestCLIIntegration:
