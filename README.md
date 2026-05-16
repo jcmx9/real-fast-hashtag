@@ -1,4 +1,4 @@
-# myhashtag
+# real-fast-hashtag
 
 > AI-powered Instagram hashtag generator for photographers.
 
@@ -15,7 +15,7 @@ based on EXIF GPS or on-image landmarks.
 ## Installation
 
 ```bash
-uv tool install git+https://github.com/jcmx9/myhashtag.git
+uv tool install git+https://github.com/jcmx9/real-fast-hashtag.git
 ```
 
 ## Configuration
@@ -27,13 +27,15 @@ cp .env.example .env
 $EDITOR .env
 ```
 
-`myhashtag` also reads `~/.env` and `~/.myhashtag.env` as fallbacks.
+`rfhashtag` also reads `~/.env` and `~/.rfhashtag.env` as fallbacks.
+Environment variables use the `RFHASHTAG_` prefix (e.g.
+`RFHASHTAG_MAX_TOKENS`, `RFHASHTAG_VERBOSITY`).
 
 ## Usage
 
 ```bash
-myhashtag path/to/photo.jpg
-myhashtag path/to/photo.jpg --noprompt
+rfhashtag path/to/photo.jpg
+rfhashtag path/to/photo.jpg --noprompt
 ```
 
 The CLI prints titles, descriptions, and hashtags in a copy-friendly
@@ -43,8 +45,8 @@ from the image content.
 ## Development
 
 ```bash
-git clone git@github.com:jcmx9/myhashtag.git
-cd myhashtag
+git clone git@github.com:jcmx9/real-fast-hashtag.git
+cd real-fast-hashtag
 uv sync --all-extras
 uv run pytest
 uv run ruff check --fix . && uv run ruff format .

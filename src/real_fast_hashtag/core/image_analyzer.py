@@ -22,9 +22,9 @@ from tenacity import (
     wait_exponential,
 )
 
-from myhashtag.config import Settings
-from myhashtag.core.exif_reader import ExifData, ExifReader
-from myhashtag.exceptions import AnalysisError
+from real_fast_hashtag.config import Settings
+from real_fast_hashtag.core.exif_reader import ExifData, ExifReader
+from real_fast_hashtag.exceptions import AnalysisError
 
 logger = logging.getLogger(__name__)
 

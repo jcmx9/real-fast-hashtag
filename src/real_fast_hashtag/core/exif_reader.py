@@ -185,18 +185,18 @@ class ExifReader:
 
         Args:
             cache_dir: Directory for the geocode cache. Defaults to
-                `~/.cache/myhashtag`.
+                `~/.cache/rfhashtag`.
         """
         self._geocoder: Nominatim | None = None
         self._reverse: Callable[..., Any] | None = None
-        self._cache_dir = cache_dir or (Path.home() / ".cache" / "myhashtag")
+        self._cache_dir = cache_dir or (Path.home() / ".cache" / "rfhashtag")
         self._cache: GeocodeCache | None = None
 
     @property
     def geocoder(self) -> Nominatim | None:
         """Lazy-initialize geocoder + rate limiter."""
         if self._geocoder is None and GEOPY_AVAILABLE:
-            self._geocoder = Nominatim(user_agent="myhashtag-cli")
+            self._geocoder = Nominatim(user_agent="rfhashtag-cli")
             self._reverse = RateLimiter(
                 self._geocoder.reverse, min_delay_seconds=NOMINATIM_MIN_DELAY
             )

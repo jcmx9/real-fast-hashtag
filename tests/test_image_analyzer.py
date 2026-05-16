@@ -5,13 +5,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from myhashtag.config import Settings
-from myhashtag.core.image_analyzer import (
+from real_fast_hashtag.config import Settings
+from real_fast_hashtag.core.image_analyzer import (
     TOOL_NAME,
     ImageAnalysisResult,
     ImageAnalyzer,
 )
-from myhashtag.exceptions import AnalysisError, ConfigError
+from real_fast_hashtag.exceptions import AnalysisError, ConfigError
 
 
 @pytest.fixture

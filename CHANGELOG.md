@@ -5,6 +5,29 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [26.5.1] - 2026-05-16
+
+### Changed (BREAKING)
+- **Project renamed from `myhashtag` to `real-fast-hashtag`.**
+- **CLI command renamed from `myhashtag` to `rfhashtag`.**
+- Python package import renamed from `myhashtag` to `real_fast_hashtag`.
+- Environment-variable prefix `MYHASHTAG_` → `RFHASHTAG_` (the
+  `ANTHROPIC_API_KEY` env var is unchanged).
+- `.env` fallback paths: `~/.myhashtag.env` → `~/.rfhashtag.env`.
+- Geocode cache directory: `~/.cache/myhashtag` → `~/.cache/rfhashtag`.
+- Nominatim user-agent: `myhashtag-cli` → `rfhashtag-cli`.
+- GitHub repository renamed: `jcmx9/myhashtag` → `jcmx9/real-fast-hashtag`
+  (the old URL still redirects).
+
+### Migration
+```bash
+uv tool uninstall myhashtag
+uv tool install git+https://github.com/jcmx9/real-fast-hashtag.git
+mv ~/.myhashtag.env ~/.rfhashtag.env   # if you used a per-user env file
+mv ~/.cache/myhashtag ~/.cache/rfhashtag  # to keep the geocode cache
+# Any MYHASHTAG_* env vars in your shell config need to be renamed.
+```
+
 ## [26.5.0] - 2026-05-16
 
 ### Changed
@@ -155,5 +178,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   geocoding via Nominatim, DDGS context enrichment, bilingual hashtag
   generation.
 
-[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v26.5.0...HEAD
-[26.5.0]: https://github.com/jcmx9/myhashtag/releases/tag/v26.5.0
+[Unreleased]: https://github.com/jcmx9/real-fast-hashtag/compare/v26.5.1...HEAD
+[26.5.1]: https://github.com/jcmx9/real-fast-hashtag/releases/tag/v26.5.1
+[26.5.0]: https://github.com/jcmx9/real-fast-hashtag/releases/tag/v26.5.0

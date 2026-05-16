@@ -1,1 +1,1 @@
-"""Tests for myhashtag."""
+"""Tests for rfhashtag."""
