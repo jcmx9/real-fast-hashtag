@@ -2,7 +2,6 @@
 
 import json
 import logging
-import re
 import sqlite3
 import time
 from collections.abc import Callable
@@ -10,7 +9,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from xml.etree.ElementTree import Element
 
+from defusedxml import ElementTree as DefusedET
 from PIL import Image
 from PIL.ExifTags import GPSTAGS, TAGS
 from PIL.IptcImagePlugin import getiptcinfo
@@ -324,7 +325,12 @@ class ExifReader:
         return str(value).strip() if value else None
 
     def _extract_xmp(self, img: Image.Image, exif_data: ExifData) -> None:
-        """Extract XMP metadata from image as fallback."""
+        """Extract XMP metadata from image as fallback.
+
+        Parses the embedded XMP packet via defusedxml, which hardens
+        against XXE / billion-laughs / external-entity attacks that the
+        stdlib `xml.etree` does not protect against.
+        """
         try:
             xmp_data = img.info.get("xmp")
             if not xmp_data:
@@ -335,41 +341,49 @@ class ExifReader:
             if not xmp_data:
                 return
 
-            if isinstance(xmp_data, bytes):
-                xmp_str = xmp_data.decode("utf-8", errors="ignore")
-            else:
-                xmp_str = str(xmp_data)
+            xmp_bytes = (
+                xmp_data
+                if isinstance(xmp_data, bytes)
+                else str(xmp_data).encode("utf-8", errors="ignore")
+            )
+
+            try:
+                root = DefusedET.fromstring(xmp_bytes)
+            except DefusedET.ParseError:
+                logger.debug("XMP packet is not well-formed XML", exc_info=True)
+                return
 
             if not exif_data.title:
-                title_match = re.search(
-                    r"<dc:title>.*?<rdf:Alt>.*?<rdf:li[^>]*>([^<]+)</rdf:li>",
-                    xmp_str,
-                    re.DOTALL,
-                )
-                if title_match:
-                    exif_data.title = title_match.group(1).strip()
-
+                exif_data.title = self._xmp_lang_alt(root, "title")
             if not exif_data.description:
-                desc_match = re.search(
-                    r"<dc:description>.*?<rdf:Alt>.*?<rdf:li[^>]*>([^<]+)</rdf:li>",
-                    xmp_str,
-                    re.DOTALL,
-                )
-                if desc_match:
-                    exif_data.description = desc_match.group(1).strip()
-
+                exif_data.description = self._xmp_lang_alt(root, "description")
             if not exif_data.keywords:
-                subject_match = re.search(
-                    r"<dc:subject>.*?<rdf:Bag>(.*?)</rdf:Bag>",
-                    xmp_str,
-                    re.DOTALL,
-                )
-                if subject_match:
-                    keywords = re.findall(r"<rdf:li>([^<]+)</rdf:li>", subject_match.group(1))
-                    exif_data.keywords = [k.strip() for k in keywords if k.strip()]
+                exif_data.keywords = self._xmp_bag(root, "subject")
 
-        except (UnicodeDecodeError, re.error, AttributeError):
+        except (UnicodeDecodeError, AttributeError):
             logger.debug("Failed to extract XMP", exc_info=True)
+
+    @staticmethod
+    def _xmp_lang_alt(root: Element, local_name: str) -> str | None:
+        """Read a Dublin Core ``rdf:Alt`` value (e.g. dc:title, dc:description)."""
+        ns = {
+            "dc": "http://purl.org/dc/elements/1.1/",
+            "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        }
+        node = root.find(f".//dc:{local_name}/rdf:Alt/rdf:li", ns)
+        if node is None or node.text is None:
+            return None
+        return node.text.strip() or None
+
+    @staticmethod
+    def _xmp_bag(root: Element, local_name: str) -> list[str]:
+        """Read a Dublin Core ``rdf:Bag`` list (e.g. dc:subject)."""
+        ns = {
+            "dc": "http://purl.org/dc/elements/1.1/",
+            "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        }
+        items = root.findall(f".//dc:{local_name}/rdf:Bag/rdf:li", ns)
+        return [item.text.strip() for item in items if item.text and item.text.strip()]
 
     def _parse_datetime(self, value: str | None) -> datetime | None:
         """Parse EXIF datetime string."""
