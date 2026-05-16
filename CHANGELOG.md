@@ -5,6 +5,39 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-05-16
+
+### Fixed
+- `ExifReader.read` was missing tags from the Exif sub-IFD (0x8769) —
+  lens, date, focal length, aperture, ISO, shutter speed silently
+  returned `None` since the switch from `_getexif()` to `getexif()`.
+  Sub-IFD is now merged into the labeled tag dictionary, restoring
+  full camera metadata.
+
+### Changed
+- IPTC and XMP extraction now run even when an image carries no EXIF
+  block. Previously a missing EXIF section short-circuited the whole
+  reader before IPTC/XMP could be parsed.
+
+### Security
+- XMP parsing now goes through `defusedxml.ElementTree` instead of
+  `re.search` / stdlib `xml.etree`, which hardens against XXE,
+  billion-laughs, and external-entity attacks in attacker-controlled
+  images. New runtime dep `defusedxml>=0.7`, plus `types-defusedxml`
+  in the dev group.
+
+### Tests
+- Programmatic JPEG factory (`tests/_metadata_factory.py`) builds in-
+  memory images with arbitrary EXIF / GPS / XMP metadata via piexif,
+  enabling true end-to-end tests of `ExifReader.read`.
+- New tests cover EXIF sub-IFD parsing, GPS reverse-geocoding with the
+  cache hit path, Dublin Core XMP extraction, malformed-XMP resilience,
+  `_get_location_strings` for EXIF and AI fallback branches, the CLI
+  verbosity flags, `_configure_logging` at all four levels, the
+  `_prepare_image` resize/quality loop on >4.5 MB images, and the
+  tenacity retry on `APIConnectionError`.
+- Coverage floor (`fail_under`) raised from 70 % to 80 %.
+
 ## [0.2.0] - 2026-05-16
 
 ### Added
@@ -95,6 +128,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   geocoding via Nominatim, DDGS context enrichment, bilingual hashtag
   generation.
 
-[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/jcmx9/myhashtag/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jcmx9/myhashtag/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jcmx9/myhashtag/releases/tag/v0.1.0

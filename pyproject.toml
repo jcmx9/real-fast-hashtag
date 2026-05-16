@@ -36,6 +36,7 @@ dependencies = [
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "tenacity>=8.0",
+    "defusedxml>=0.7",
 ]
 
 [project.scripts]
@@ -55,6 +56,8 @@ dev = [
     "mypy>=1.10",
     "bump-my-version>=1.1",
     "pre-commit>=3.7",
+    "types-defusedxml>=0.7",
+    "piexif>=1.1",
 ]
 
 [tool.hatch.version]
@@ -85,7 +88,7 @@ strict = true
 warn_return_any = true
 
 [[tool.mypy.overrides]]
-module = ["geopy.*", "ddgs.*", "PIL.*"]
+module = ["geopy.*", "ddgs.*", "PIL.*", "defusedxml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -97,9 +100,7 @@ source = ["src/myhashtag"]
 branch = true
 
 [tool.coverage.report]
-# Reaching 80 % requires real EXIF/IPTC/XMP fixtures (city-tagged images
-# with embedded metadata). Tracked as a follow-up.
-fail_under = 70
+fail_under = 80
 show_missing = true
 exclude_lines = [
     "pragma: no cover",
