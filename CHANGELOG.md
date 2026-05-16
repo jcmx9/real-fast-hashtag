@@ -5,7 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.2] - 2026-05-16
+## [26.5.0] - 2026-05-16
+
+### Changed
+- **Switched versioning scheme from SemVer to CalVer (`YY.M.MICRO`)** to
+  match the repository convention in `~/GitHub/CLAUDE.md`. The first
+  CalVer release is `26.5.0`; previous SemVer tags (`v0.1.0`, `v0.2.2`)
+  have been retired.
+- Added `[tool.bumpversion]` to `pyproject.toml` so future bumps run
+  through `bump-my-version`.
+
+## [0.2.2] - 2026-05-16 (retired)
 
 ### Security / Privacy
 - **History rewrite.** All commits before this release have been
@@ -145,5 +155,5 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   geocoding via Nominatim, DDGS context enrichment, bilingual hashtag
   generation.
 
-[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v0.2.2...HEAD
-[0.2.2]: https://github.com/jcmx9/myhashtag/releases/tag/v0.2.2
+[Unreleased]: https://github.com/jcmx9/myhashtag/compare/v26.5.0...HEAD
+[26.5.0]: https://github.com/jcmx9/myhashtag/releases/tag/v26.5.0

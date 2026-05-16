@@ -66,6 +66,24 @@ path = "src/myhashtag/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/myhashtag"]
 
+[tool.bumpversion]
+current_version = "26.5.0"
+commit = true
+tag = true
+tag_name = "v{new_version}"
+tag_message = "Release {new_version}"
+commit_message = "release: {new_version}"
+parse = "(?P<year>\\d{2})\\.(?P<month>\\d{1,2})\\.(?P<micro>\\d+)(\\.dev(?P<dev>\\d+))?"
+serialize = [
+    "{year}.{month}.{micro}.dev{dev}",
+    "{year}.{month}.{micro}",
+]
+
+[[tool.bumpversion.files]]
+filename = "src/myhashtag/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
 [tool.ruff]
 line-length = 100
 target-version = "py314"

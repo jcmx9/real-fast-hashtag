@@ -1,3 +1,3 @@
 """myhashtag - Professional hashtag generator for photographers."""
 
-__version__ = "0.2.2"
+__version__ = "26.5.0"
